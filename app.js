@@ -18,12 +18,61 @@ function popup(title,content){
  if(!modalBox.open)modalBox.showModal()
 }
 function notes(c){
- window.open('index.html?chapter='+c,'_blank','popup,width=860,height=900,noopener')
+ const reader=$('#reader')
+ readNotes(c,reader)
+ reader.showModal()
 }
-function readNotes(c){
- $('header').hidden=true
- document.title=chapters[c-1]+' · 知识点'
- main.innerHTML=`<section class="note"><div class="row"><select aria-label="切换章节" onchange="location.search='?chapter='+this.value">${chapters.map((t,i)=>`<option value="${i+1}" ${i+1===c?'selected':''}>第 ${i+1} 章　${t}</option>`).join('')}</select>${btn('关闭窗口','window.close()')}</div>${NOTES[c].map((src,i)=>`<a href="${src}" target="_blank"><img src="${src}" alt="${chapters[c-1]}知识点 第${i+1}页"></a>`).join('')}</section>`
+function readNotes(c,host=main){
+ const standalone=host===main
+ if(standalone){$('header').hidden=true;main.className='standalone'}
+ host.innerHTML=`<section class="note"><div class="actions tools">
+ <select aria-label="切换章节">${chapters.map((t,i)=>`<option value="${i+1}" ${i+1===c?'selected':''}>第 ${i+1} 章　${t}</option>`).join('')}</select>
+ <div class="actions"><button aria-label="缩小">−</button><output aria-live="polite"></output><button aria-label="放大">＋</button><button>适应宽度</button></div>
+ ${standalone?'':'<button class="pop">独立窗口 ↗</button>'}<button class="close">关闭</button></div>
+ <div class="pages" tabindex="0"><div></div></div></section>`
+ const find=s=>host.querySelector(s),pages=find('.pages'),paper=find('.pages div')
+ const [minus,plus,reset]=host.querySelectorAll('.tools button')
+ let zoom=100
+ function scale(next){
+  const ratio=next/zoom,x=pages.scrollLeft+pages.clientWidth/2,y=pages.scrollTop+pages.clientHeight/2
+  zoom=next
+  paper.style.width=zoom+'%'
+  find('output').value=zoom+'%'
+  minus.disabled=zoom<=50;plus.disabled=zoom>=400
+  pages.scrollLeft=x*ratio-pages.clientWidth/2
+  pages.scrollTop=y*ratio-pages.clientHeight/2
+ }
+ function loadChapter(n){
+  c=n
+  if(standalone){
+   document.title=chapters[c-1]+' · 知识点'
+   if(location.protocol!=='file:')history.replaceState(null,'','?chapter='+c)
+  }
+  paper.innerHTML=NOTES[c].map((src,i)=>`<img width="2084" height="2947" src="${src}" alt="${chapters[c-1]}知识点 第${i+1}页">`).join('')
+  scale(100);pages.scrollTop=pages.scrollLeft=0
+ }
+ find('select').onchange=e=>loadChapter(+e.target.value)
+ minus.onclick=()=>scale(zoom-25)
+ plus.onclick=()=>scale(zoom+25)
+ reset.onclick=()=>scale(100)
+ find('.close').onclick=()=>standalone?window.close():host.close()
+ if(!standalone)find('.pop').onclick=()=>{
+  const win=window.open('index.html?chapter='+c,'_blank','popup,width=930,height=900')
+  if(win){win.opener=null;host.close()}
+  else find('.pop').textContent='请允许弹出窗口'
+ }
+ loadChapter(c)
+}
+function annotated(text,parts=[]){
+ let out='',offset=0
+ for(const [word,style] of parts){
+  const at=text.indexOf(word,offset)
+  if(at<0)continue
+  const tag={yellow:'mark',line:'u',bold:'strong'}[style]
+  out+=esc(text.slice(offset,at))+`<${tag}>${esc(word)}</${tag}>`
+  offset=at+word.length
+ }
+ return out+esc(text.slice(offset))
 }
 function home(){
  view=null
@@ -76,6 +125,8 @@ function showList(){
  $('#questions').innerHTML=view.ids.map((id,i)=>visible(id)?question(id,i):'').join('')||'<div class="panel">没有符合条件的题目。</div>'
 }
 function question(id,i){
+ const emphasis=window.MARKS?.[id]
+ const rich=(key,v,j=0)=>annotated(v,emphasis?.[key]?.[j])
  const q=db[id],a=view.answers[id]||'',judge=q.type==='判断题',essay=Array.isArray(q.answer)
  const ans=essay?(view.done?`<pre>${esc(a||'未作答')}</pre>`:`<textarea aria-label="第${i+1}题作答" placeholder="在这里输入答题要点…" oninput="answer('${id}',this.value)">${esc(a)}</textarea>`):
  (judge?['正确','错误']:q.options).map((t,j)=>{
@@ -86,8 +137,8 @@ function question(id,i){
  return `<article class="panel" id="q${id}"><div class="row"><small>第 ${i+1} 题　·　${q.type}　·　第 ${q.chapter} 章</small>${btn('本章知识点 ↗','notes('+q.chapter+')','link')}</div>
  <h3>${esc(q.question)}</h3>${ans}
  ${view.done?`<div class="feedback"><div class="row"><b class="${['回答错误','未作答'].includes(result)?'bad':''}">${result}${a&&!essay?' · 你的答案 '+esc(a):''}</b><small>复习资料第 ${q.page} 页</small></div>
- <div class="ref space"><b>参考答案</b>${[].concat(q.answerDisplay).map((v,j)=>'<p>'+(essay?j+1+'．':'')+esc(v)+'</p>').join('')}</div>
- <h4>详细解析</h4>${q.explanation.map(v=>'<p>'+esc(v)+'</p>').join('')}<h4>易错点</h4>${esc(q.pitfall)}<h4>重难点</h4>${esc(q.focus)}
+ <div class="ref space"><b>参考答案</b>${[].concat(q.answerDisplay).map((v,j)=>'<p>'+(essay?j+1+'．':'')+rich('a',v,j)+'</p>').join('')}</div>
+ <h4>详细解析</h4>${q.explanation.map((v,j)=>'<p>'+rich('e',v,j)+'</p>').join('')}<h4 class="pitfall">易错点</h4>${rich('w',q.pitfall)}<h4>重难点</h4>${rich('k',q.focus)}
  <div class="actions space">${[1,2,3].map(m=>btn(labels[m],`mark('${id}',${m})`,state.marks[id]===m?'m'+m:'')).join('')}</div></div>`:''}</article>`
 }
 function answer(id,value){

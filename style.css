@@ -68,9 +68,22 @@ dialog{width:min(440px,94%);color:var(--ink)}
 dialog::backdrop{background:#092a3680}
 dialog p,dialog input,dialog button.full{margin-top:12px}
 dialog .full{display:block}
-.note{max-width:900px;margin:auto}
-.note img{width:100%;display:block;margin-top:16px}
-.note .row{position:sticky;top:0;background:#f4f7f7;padding:12px 0}
+.feedback :is(strong,mark,u){color:#17304b;font-weight:700}
+.feedback mark{background:#fff0a0;padding:1px 2px;box-decoration-break:clone}
+.feedback u{text-decoration:underline #006c69 2px;text-underline-offset:4px}
+.feedback h4.pitfall{color:#a13c19}
+body:has(#reader[open]){overflow:hidden}
+#reader{width:min(980px,96vw);height:94vh;height:94dvh;max-height:96dvh;max-width:98vw;padding:0}
+.standalone{height:100vh;height:100dvh}
+.note{height:100%;display:flex;flex-direction:column;background:white}
+.tools{padding:12px;border-bottom:1px solid var(--line)}
+.tools select{flex:1;min-width:150px}
+.tools output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+.tools button{padding:8px 12px}
+.pages{overflow:auto;overscroll-behavior:contain;background:#e5ecee;flex:1}
+.pages div{margin:auto}
+.note img{width:100%;height:auto;display:block}
+.note img+img{margin-top:12px}
 pre{font:inherit;white-space:pre-wrap;background:#f3f6f7;padding:12px;border-radius:9px}
 @media(max-width:850px){
 .layout{grid-template-columns:1fr}
@@ -104,5 +117,9 @@ aside{display:block}aside .panel+.panel{margin-top:14px}
 .sticky h2{font-size:16px}
 .grid button{padding:4px 0}
 article .row{flex-wrap:wrap}
-.note select{width:65%}
+.tools{gap:6px;padding:8px}
+.tools select{width:100%;flex-basis:100%;padding:6px}
+.tools button{padding:6px 8px}
+.tools .actions{gap:4px}
+.tools .pop{margin-left:auto}
 }
